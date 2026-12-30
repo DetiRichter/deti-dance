@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deti Dance V2</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mqtt/4.3.7/mqtt.min.js"></script>
+<style>
+body{margin:0;background:#160a4d;color:#fff;font-family:Arial,sans-serif;text-align:center}
+h1{color:#ff4fd8;font-size:64px;margin:20px 0 5px}
+#code{font-size:110px;font-weight:bold;color:#ffe600;letter-spacing:12px;margin:10px}
+#box{width:260px;height:260px;background:#00e5ff;border-radius:30px;margin:25px auto}
+#status{font-size:32px}
+input{font-size:48px;width:260px;text-align:center;padding:10px}
+button{font-size:34px;padding:18px 30px;border:0;border-radius:18px;background:#ff4fd8;color:#fff;margin:15px}
+#handy{display:none}
+</style></head><body>
+<h1>DETI DANCE</h1>
+<div id="tv">
+<div id="status">Verbinde...</div>
+<div>Code am Handy eingeben:</div>
+<div id="code">----</div>
+<div id="box"></div>
+<div id="punkte" style="font-size:44px">Punkte: 0</div>
+</div>
+<div id="handy">
+<div style="font-size:30px">Code vom Fernseher:</div>
+<input id="eingabe" type="number" placeholder="1234"><br>
+<button onclick="verbinden()">Verbinden</button>
+<div id="hstatus" style="font-size:28px">Nicht verbunden</div>
+<button id="sensorBtn" onclick="sensorStart()" style="display:none;background:#00bfa5">Bewegung starten</button>
+<div id="wert" style="font-size:40px"></div>
+</div>
+<script>
+var istHandy = location.search.indexOf('handy')>-1 || (('ontouchstart' in window) && screen.width<900);
+var client=null, code='', punkte=0, letzte=0;
+function topic(){return 'detidance/'+code;}
+if(istHandy){document.getElementById('tv').style.display='none';document.getElementById('handy').style.display='block';}
+else{
+ code=(''+Math.floor(1000+Math.random()*9000));
+ document.getElementById('code').innerHTML=code;
+ client=mqtt.connect('wss://broker.emqx.io:8084/mqtt');
+ client.on('connect',function(){document.getElementById('status').innerHTML='Bereit! Handy verbinden';client.subscribe(topic());});
+ client.on('message',function(t,m){
+   var v=parseFloat(m.toString());
+   document.getElementById('status').innerHTML='Handy verbunden! Bewegung: '+v.toFixed(1);
+   var box=document.getElementById('box');
+   var s=200+Math.min(220,v*18);
+   box.style.width=s+'px';box.style.height=s+'px';
+   box.style.background=v>14?'#ffe600':(v>8?'#00ff88':'#00e5ff');
+   if(v>10){punkte+=Math.round(v);document.getElementById('punkte').innerHTML='Punkte: '+punkte;}
+ });
+ client.on('error',function(e){document.getElementById('status').innerHTML='Verbindungsfehler';});
+}
+function verbinden(){
+ code=document.getElementById('eingabe').value;
+ if(code.length!=4){alert('4 Zahlen eingeben');return;}
+ document.getElementById('hstatus').innerHTML='Verbinde...';
+ client=mqtt.connect('wss://broker.emqx.io:8084/mqtt');
+ client.on('connect',function(){
+   document.getElementById('hstatus').innerHTML='Verbunden! Jetzt Bewegung starten';
+   document.getElementById('sensorBtn').style.display='inline-block';
+   client.publish(topic(),'1');
+ });
+}
+function sensorStart(){
+ function los(){
+   window.addEventListener('devicemotion',function(e){
+     var a=e.accelerationIncludingGravity; if(!a)return;
+     var v=Math.sqrt(a.x*a.x+a.y*a.y+a.z*a.z);
+     var bewegung=Math.abs(v-9.8);
+     document.getElementById('wert').innerHTML=bewegung.toFixed(1);
+     var jetzt=Date.now();
+     if(client && jetzt-letzte>120){letzte=jetzt;client.publish(topic(),''+bewegung);}
+   });
+   document.getElementById('hstatus').innerHTML='Handy in rechter Hand halten und bewegen!';
+ }
+ if(typeof DeviceMotionEvent!=='undefined' && DeviceMotionEvent.requestPermission){
+   DeviceMotionEvent.requestPermission().then(function(r){if(r==='granted')los();});
+ }else{los();}
+}
+</script></body></html>
