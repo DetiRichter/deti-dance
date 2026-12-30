@@ -1,0 +1,27 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Deti Dance V3.1 Techno</title>
+<script src="https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js"></script>
+<style>body{background:#12002e;color:#fff;font-family:Arial;text-align:center;margin:0;padding:16px}h1{font-size:58px;color:#ff2e9a;margin:4px}#code{font-size:84px;color:#ffe600;font-weight:bold}#status{font-size:30px;color:#3dff7a}#dancer{font-size:120px;color:#00d5ff;line-height:1}#move{font-size:84px;font-weight:bold;color:#00d5ff}#rating{font-size:60px;font-weight:bold;color:#ffe600;min-height:72px}#score{font-size:40px}input{font-size:52px;width:250px;text-align:center}button{font-size:36px;padding:16px 30px;border:0;border-radius:22px;background:#ff2e9a;color:#fff;margin:12px}.green{background:#00b894}#val{font-size:52px}</style></head><body>
+<h1>DETI DANCE</h1><div id="app"></div><script>
+var isPhone=location.search.indexOf('handy')>=0,app=document.getElementById('app'),client=null,topic='';
+var moves=[['^','HOCH'],['v','RUNTER'],['<','LINKS'],['>','RECHTS'],['^','HOCH'],['>','RECHTS'],['v','RUNTER'],['<','LINKS']];
+function connectMQTT(cb){client=mqtt.connect('wss://broker.emqx.io:8084/mqtt');client.on('connect',cb);}
+if(!isPhone){
+ var code=''+Math.floor(1000+Math.random()*9000);topic='detidance/'+code;
+ app.innerHTML='<div id="status">Verbinde...</div><div id="code">'+code+'</div><div id="dancer">\\o/</div><div id="move">TECHNO</div><div id="rating"></div><div id="score">Punkte: 0</div>';
+ var score=0,playing=false,step=0,best=0,audio=null,beat=0;
+ connectMQTT(function(){client.subscribe(topic);document.getElementById('status').textContent='Bereit! Handy verbinden';});
+ if(client)client.on('message',function(t,m){var d=m.toString();if(d=='hello')document.getElementById('status').textContent='Handy verbunden! Am Handy TECHNO STARTEN';else if(d=='start'&&!playing)startGame();else best=Math.max(best,parseFloat(d)||0);});
+ function tone(f,t,dur,type,vol){var o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+dur);}
+ function kick(t){var o=audio.createOscillator(),g=audio.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(45,t+.18);g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+.25);}
+ function playBeat(){var t=audio.currentTime+.05;kick(t);var bass=[55,55,65.4,49][Math.floor(beat/4)%4];tone(bass,t,.22,'sawtooth',.25);if(beat%8==4)tone(880,t,.15,'square',.12);document.getElementById('dancer').textContent=beat%2?'\\o/':'/o\\';beat++;}
+ function showStep(){var m=moves[step%moves.length];document.getElementById('move').textContent=m[0]+' '+m[1];best=0;}
+ function judge(){var r,p;if(best>14){r='PERFEKT!';p=500}else if(best>9){r='SUPER!';p=300}else if(best>5){r='GUT!';p=150}else if(best>2.5){r='OK';p=50}else{r='VERPASST';p=0}score+=p;document.getElementById('rating').textContent=r;document.getElementById('score').textContent='Punkte: '+score;}
+ function startGame(){playing=true;score=0;step=0;beat=0;audio=new(window.AudioContext||window.webkitAudioContext)();document.getElementById('status').textContent='TECHNO! Tanz die Pfeile nach!';showStep();playBeat();var bt=setInterval(playBeat,468);var gt=setInterval(function(){judge();step++;if(step>=32){clearInterval(gt);clearInterval(bt);playing=false;document.getElementById('move').textContent='ENDE ***';}else showStep();},1875);}
+}else{
+ app.innerHTML='<p style="font-size:32px">Code vom Fernseher:</p><input id="in" type="number"><br><button id="b">Verbinden</button><p style="font-size:28px">Handy in rechter Hand halten!</p><button class="green" id="m">Bewegung starten</button><br><button id="s">TECHNO STARTEN</button><div id="val">0.0</div>';
+ document.getElementById('b').onclick=function(){topic='detidance/'+document.getElementById('in').value;document.getElementById('b').textContent='Verbinde...';connectMQTT(function(){client.publish(topic,'hello');document.getElementById('b').textContent='Verbunden';});};
+ document.getElementById('s').onclick=function(){if(client)client.publish(topic,'start');};
+ document.getElementById('m').onclick=function(){function go(){window.addEventListener('devicemotion',function(e){var a=e.accelerationIncludingGravity||{};var v=Math.sqrt((a.x||0)*(a.x||0)+(a.y||0)*(a.y||0)+(a.z||0)*(a.z||0));var d=Math.abs(v-9.8);document.getElementById('val').textContent=d.toFixed(1);if(client&&client.connected)client.publish(topic,''+d);});}
+ if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)DeviceMotionEvent.requestPermission().then(go);else go();};
+}
+</script></body></html>
