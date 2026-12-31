@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deti Dance Test</title>
+<style>
+body{background:#12002e;color:#fff;font-family:Arial,sans-serif;text-align:center;margin:0;padding:40px}
+h1{font-size:80px;color:#ff2e9a;margin:10px}
+p{font-size:34px;line-height:1.5}
+.ok{color:#3dff7a}.bad{color:#ff5555}
+#box{width:220px;height:220px;background:#ff2e9a;margin:30px auto;border-radius:30px}
+</style></head><body>
+<h1>DETI DANCE</h1>
+<p>Testseite V1 laeuft!</p>
+<div id="box"></div>
+<p id="info">Pruefe...</p>
+<script>
+var lines=[];
+lines.push('Bildschirm: '+screen.width+' x '+screen.height);
+lines.push('WebSocket: '+(window.WebSocket?'<span class="ok">JA</span>':'<span class="bad">NEIN</span>'));
+lines.push('WebRTC: '+((window.RTCPeerConnection||window.webkitRTCPeerConnection)?'<span class="ok">JA</span>':'<span class="bad">NEIN</span>'));
+lines.push('Bewegungssensor: '+(window.DeviceMotionEvent?'<span class="ok">JA</span>':'<span class="bad">NEIN</span>'));
+lines.push(navigator.userAgent);
+document.getElementById('info').innerHTML=lines.join('<br>');
+var colors=['#ff2e9a','#00d5ff','#ffe600','#3dff7a'];var i=0;
+setInterval(function(){i=(i+1)%colors.length;document.getElementById('box').style.background=colors[i];},700);
+</script></body></html>
